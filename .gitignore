@@ -1,0 +1,38 @@
+# Build artifacts
+target/
+build/
+*.class
+*.jar
+*.war
+
+# Flutter
+.mobile_plugins.dart
+.dart_tool/
+.packages
+mobile/build/
+mobile/.dart_tool/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/.idea/
+mobile/linux/
+mobile/macos/
+mobile/web/
+mobile/windows/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+firebase-service-account.json
+*.p12
+*.jks
+*.keystore
+
+# OS
+.DS_Store
+Thumbs.db
