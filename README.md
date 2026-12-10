@@ -33,42 +33,74 @@ docker compose up --build
 * Backend: http://localhost:8080
 * Swagger UI: http://localhost:8080/swagger-ui.html
 * Health: http://localhost:8080/actuator/health
-* PostgreSQL: localhost:5432 (persistent volume `postgres_data`)
+* PostgreSQL: localhost:5434 (persistent volume `postgres_data`; configurable
+  with `POSTGRES_HOST_PORT`, defaults away from an existing local PostgreSQL on 5432)
 
 The backend runs Flyway migrations on startup and seeds demonstration stations, trains, coaches, seats, fares and demo users.
 
-### Option B — local Java + PostgreSQL
+### Option B — local Java + PostgreSQL (works from a terminal)
 
-```bash
-# create an empty database named bookbyown first
-export SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/bookbyown
-export SPRING_DATASOURCE_USERNAME=bookbyown
-export SPRING_DATASOURCE_PASSWORD=your_password
-export JWT_SECRET='a-long-random-secret-at-least-32-characters'
-./mvnw -pl backend spring-boot:run
-```
-
-Windows PowerShell:
+If Docker Desktop is not running, start the backend with one command:
 
 ```powershell
-$env:SPRING_DATASOURCE_URL='jdbc:postgresql://localhost:5432/bookbyown'
-$env:SPRING_DATASOURCE_USERNAME='bookbyown'
-$env:SPRING_DATASOURCE_PASSWORD='your_password'
-$env:JWT_SECRET='a-long-random-secret-at-least-32-characters'
-.\mvnw.cmd -pl backend spring-boot:run
+.\mvnw.cmd spring-boot:run
 ```
+
+Run it from the repository root or from the `backend` folder; both work (the
+`backend` folder contains a thin `mvnw.cmd` wrapper that delegates to the root
+one). `.mvn/maven.config` points the Maven wrapper at the `backend` module, so
+`-pl backend` is not required. On Windows a Maven profile bound to the
+`validate` phase automatically creates (first run only) and starts an
+**isolated** PostgreSQL cluster in `.local/pgdata` on port **5433** using the
+PostgreSQL 17 binaries already installed on the machine, then launches the
+backend on port 8080. The existing PostgreSQL service on port 5432 is left
+untouched and you never have to call a helper script yourself.
+
+Requirements: JDK 17+ and PostgreSQL 17 installed (binaries on `PATH` or
+under `C:\Program Files\PostgreSQL`).
+
+On macOS/Linux the automatic database profile does not apply. Start
+PostgreSQL yourself and provide the connection settings before running
+`./mvnw spring-boot:run`:
+
+```bash
+export SPRING_DATASOURCE_URL='jdbc:postgresql://127.0.0.1:5432/bookbyown'
+export SPRING_DATASOURCE_USERNAME='bookbyown'
+export SPRING_DATASOURCE_PASSWORD='change_me'
+export JWT_SECRET='a-long-random-secret-at-least-32-characters'
+./mvnw spring-boot:run
+```
+
+The optional helper scripts are still available for maintenance:
+`.\scripts\dev-db.cmd -Action start|stop|status|reset` starts, stops, reports
+or wipes the local cluster.
 
 ### Flutter app
 
-```bash
+The Flutter web runner is checked in, so the client runs from a terminal with
+Chrome even when no Android/iOS emulator exists:
+
+```powershell
 cd mobile
 flutter pub get
-flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080   # Android emulator
-# real device: use your machine's LAN IP, e.g. http://192.168.1.10:8080
-# iOS simulator / desktop: http://localhost:8080
+flutter run -d chrome
 ```
 
-`API_BASE_URL` defaults to `http://10.0.2.2:8080` (Android emulator → host).
+`flutter run -d chrome` picks a free local port and launches Chrome. The app
+automatically calls the backend at `http://localhost:8080` on web/desktop
+(CORS allows local origins by default), so no `--dart-define` is needed.
+
+Optional: pin the port to 3000 and use another device:
+
+```bash
+flutter run -d chrome --web-port=3000
+flutter run -d edge
+# Android emulator: flutter run -d emulator-5554
+# real device:      flutter run --dart-define=API_BASE_URL=http://192.168.1.10:8080
+```
+
+On an Android emulator the app automatically uses `10.0.2.2:8080`; pass
+`--dart-define=API_BASE_URL=...` to target a physical device on the LAN.
 
 ---
 
@@ -138,11 +170,13 @@ bookbyowm/
 │           └── db/migration/V1__init.sql, V2__seed_demo_data.sql, V3__fix_seat_overlap_scope.sql
 ├── mobile/
 │   ├── pubspec.yaml
+│   ├── web/                 Flutter web runner (terminal-friendly frontend)
 │   └── lib/
 │       ├── core/            constants, theme, network, storage, payment, notifications, routing
 │       ├── data/            models.dart, repositories/
 │       ├── domain/providers/ auth, search, booking draft, tickets
 │       └── presentation/    screens/ (23 screens), widgets/
+├── scripts/                 dev-db, run-backend and run-frontend helpers
 ├── docs/                    ARCHITECTURE.md, ER_DIAGRAM.md, API_FLOWS.md, FIREBASE_SETUP.md, RAZORPAY_SETUP.md, TEST_REPORT.md
 ├── docker-compose.yml
 ├── .env.example
@@ -167,7 +201,7 @@ See `.env.example`. Important ones:
 ## 8. Testing
 
 ```bash
-./mvnw -pl backend test        # 38 unit tests; Testcontainers integration test skipped without Docker
+./mvnw test                   # 38 unit tests; Testcontainers integration test skipped without Docker
 cd mobile && flutter test      # widget smoke test
 ```
 
